@@ -5,7 +5,7 @@
 
 import type { UserScriptData, UserScriptInputData } from './declarations'
 import { logger } from './logger'
-import { isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage } from './psst_utils'
+import { getSHA, isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage } from './psst_utils'
 
 export abstract class UserScriptBase {
   abstract readonly version: number
@@ -38,7 +38,7 @@ export abstract class UserScriptBase {
       const psstObj = loadPsstDataFromStorage()
 
       const userData: UserScriptData = {
-        user_id: userId,
+        user_id: getSHA(userId),
         initial_execution: isInitialExecution(psstObj),
         unexpected_step: !isOnExpectedLocation(psstObj),
         ...this.getSiteScriptData()
