@@ -78,8 +78,8 @@ Each script parses `window.__bravePsstParams = {...};` via a `parseParams()` met
 
 1. Prefers `window.__bravePsstParams`.
 2. For backward compatibility supports old way: (`params` variable)
-2. Falls back to `'{}'` if nothing is set.
-3. `JSON.parse`s the result if it came through as a string.
+3. Falls back to `'{}'` if nothing is set.
+4. `JSON.parse`s the result if it came through as a string.
 
 ### `user.js` parameters — `UserScriptInputData`
 
@@ -100,7 +100,21 @@ If neither field is set, the task is available everywhere.
 
 ### `policy.js` parameters — `PolicyScriptInputData`
 
-`PolicyScriptInputData` extends `UserScriptData` (i.e. it's the `user_id`, `site_name`, `tasks`, etc. that `user.js` produced, plus `initial_execution`). It's the output of the user script, filtered and forwarded back in by the host as the input to the policy script, which then walks `tasks` one at a time to apply/verify each privacy setting (see `PolicyScriptBase.applyPolicies()`).
+`PolicyScriptInputData` extends `UserScriptData` (i.e. it's the `user_id`, `site_name`, `tasks`, etc. that `user.js` produced, plus the flow flags `initial_execution` and `unexpected_step`). It's the output of the user script, filtered and forwarded back in by the host as the input to the policy script, which then walks `tasks` one at a time to apply/verify each privacy setting (see `PolicyScriptBase.applyPolicies()`).
+
+Both flags are computed by `UserScriptBase.getTasks()` (`src/common/user_base.ts`) from the flow state in `sessionStorage`:
+
+- `initial_execution: true` — there is no live flow to resume: the stored `PsstData` is missing, stale (`updated_at` older than the 40 s `PSST_STALE_MS` window), or not in `STARTED` state. The policy re-initializes the flow from scratch and navigates to the first task.
+- `unexpected_step: true` — a live flow exists, but the current page is neither the expected step URL (`current_task.url`, or `start_url` when no task is set — `isOnExpectedLocation` in `src/common/psst_utils.ts`) nor an allowed fallback page. The policy records `Unexpected redirect` on the current task and advances to the next one instead of waiting for a selector that can never appear on the wrong page.
+
+### Flow state and step detection
+
+The multi-page flow state (`PsstData`) is kept in `sessionStorage` under the key `psst` (`PSST_STORAGE_KEY`, `src/common/psst_utils.ts`). The policy applies one task per page visit, saves the updated state before returning the `next_url` for the host to navigate to, and clears the storage once all tasks are done (`state: COMPLETED`).
+
+Two recovery paths exist for pages the flow cannot complete:
+
+- **Fallback pages** — a small allow-list (`fallbackUrls`, e.g. LinkedIn's `page-not-found` shown when the user has no such preference) is treated as a legitimate skip: the task is recorded with `Skipped fallback page` and the flow moves on.
+- **Off-track fresh flows** — when the user lands on an unexpected page while the flow is still fresh, the `unexpected_step` flag (see above) makes the policy fail the current task with `Unexpected redirect` rather than getting stuck waiting for its selector.
 
 ## Logging
 
@@ -154,7 +168,7 @@ psst-component-test-typescript/
 │   ├── common/              # Shared base definitions/interfaces (not a website)
 │   │   ├── declarations.ts  # Shared types + ambient globals (__DEV__, params, ...)
 │   │   ├── logger.ts        # Dev-only logger, stripped from production builds
-│   │   ├── psst_utils.ts    # PsstData/Task types + shared helpers (sessionStorage, country filtering, ...)
+│   │   ├── psst_utils.ts    # PsstData/Task types + shared helpers (sessionStorage, country filtering, flow-state / step detection, ...)
 │   │   ├── user_base.ts     # UserScriptBase — parses `params`, builds UserScriptData
 │   │   └── policy_base.ts   # PolicyScriptBase — parses `params`, applies tasks one at a time
 │   ├── twitter/              # A concrete website implementation
