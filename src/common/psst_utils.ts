@@ -136,16 +136,15 @@ const isPsstObjectExpired =
     }
 
 export const isOnExpectedLocation = (psstObj: PsstData | undefined): boolean => {
+  const expected = psstObj?.current_task?.url || psstObj?.start_url || undefined
+
   if (__DEV__) {
     logger.debug(`Expected step check isFallback:${
-        isFallbackPage()} is on current_url: ${
-        isOnUrl(psstObj?.current_task?.url)} is on start_url:${
-        isOnUrl(psstObj?.start_url)}`)
+        isFallbackPage()} is on expected url: ${isOnUrl(expected)}`)
   }
 
-  if (!isFallbackPage() && psstObj && (isOnUrl(psstObj.current_task?.url) ||
-      isOnUrl(psstObj.start_url))) {
-    return true
+  if (!isFallbackPage() && psstObj) {
+    return isOnUrl(expected)
   }
 
   return false

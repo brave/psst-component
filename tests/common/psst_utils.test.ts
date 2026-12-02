@@ -4,7 +4,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isInitialExecution, isTaskAvailableForCountry, PSST_STORAGE_KEY, PsstState } from '../../src/common/psst_utils';
+import { isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage, PSST_STORAGE_KEY, PsstState } from '../../src/common/psst_utils';
 import type { Task } from '../../src/common/psst_utils';
 
 const makeTask = (overrides: Partial<Task> = {}): Task => ({
@@ -100,95 +100,149 @@ describe('isInitialExecution', () => {
     sessionStorage.clear();
   });
 
-  it('returns false for an active flow on its expected start_url', () => {
+  it('returns false for a recent STARTED flow', () => {
     storeStartedFlow();
 
-    expect(isInitialExecution()).toBe(false);
-  });
-
-  it('returns false for an active flow whose current_task.url matches the current page', () => {
-    // start_url deliberately points elsewhere: current_task should take
-    // precedence over it when both are present.
-    storeStartedFlow({
-      start_url: 'https://example.com/unrelated-start-page',
-      current_task: makeTask({ url: CURRENT_URL })
-    });
-
-    expect(isInitialExecution()).toBe(false);
-  });
-
-  it('returns true when current_task.url points elsewhere even though start_url matches', () => {
-    // current_task takes precedence over a matching start_url, so a stale
-    // current_task still forces a restart.
-    storeStartedFlow({
-      start_url: CURRENT_URL,
-      current_task: makeTask({ url: 'https://example.com/some-other-step' })
-    });
-
-    expect(isInitialExecution()).toBe(true);
-  });
-
-  it('returns true when the stored flow has expired', () => {
-    // Well beyond the staleness window, regardless of its exact value.
-    storeStartedFlow({ updated_at: Date.now() - 60_000 });
-
-    expect(isInitialExecution()).toBe(true);
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(false);
   });
 
   it('returns false when the stored flow is recent', () => {
     // Well within the staleness window.
     storeStartedFlow({ updated_at: Date.now() - 1_000 });
 
-    expect(isInitialExecution()).toBe(false);
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(false);
+  });
+
+  it('returns false regardless of the current page, as location is tracked by unexpected_step', () => {
+    // Location no longer influences initial_execution: a flow that was
+    // redirected elsewhere stays non-initial (yet flagged as unexpected_step
+    // by isOnExpectedLocation) until it goes stale.
+    storeStartedFlow({
+      start_url: new URL('/original-settings-page', CURRENT_URL).toString(),
+      current_task: makeTask({ url: new URL('/task-step', CURRENT_URL).toString() })
+    });
+
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(false);
+  });
+
+  it('returns true when the stored flow has expired', () => {
+    // Well beyond the staleness window, regardless of its exact value.
+    storeStartedFlow({ updated_at: Date.now() - 60_000 });
+
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(true);
   });
 
   it('returns true when updated_at is in the future', () => {
     // A future timestamp must not be treated as fresh indefinitely.
     storeStartedFlow({ updated_at: Date.now() + 60_000 });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(true);
   });
 
   it('returns true when updated_at is missing', () => {
     const { updated_at, ...withoutUpdatedAt } = { updated_at: Date.now(), state: PsstState.STARTED, start_url: CURRENT_URL };
     sessionStorage.setItem(PSST_STORAGE_KEY, JSON.stringify(withoutUpdatedAt));
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(true);
   });
 
-  it('returns true when only the pathname differs even though the origin matches', () => {
+  it('returns true when no flow is stored', () => {
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(true);
+  });
+
+  it('returns true when the stored state is not STARTED', () => {
+    storeStartedFlow({ state: PsstState.COMPLETED });
+
+    expect(isInitialExecution(loadPsstDataFromStorage())).toBe(true);
+  });
+});
+
+describe('isOnExpectedLocation', () => {
+  // jsdom's default test URL (see vitest.config.ts jsdom environment).
+  const CURRENT_URL = window.location.href;
+
+  const storeStartedFlow = (overrides: Record<string, unknown> = {}) => {
+    sessionStorage.setItem(PSST_STORAGE_KEY, JSON.stringify({
+      state: PsstState.STARTED,
+      updated_at: Date.now(),
+      start_url: CURRENT_URL,
+      ...overrides
+    }));
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('returns true when the stored flow is on its expected start_url', () => {
+    storeStartedFlow();
+
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(true);
+  });
+
+  it('returns true when current_task.url matches the current page even though start_url points elsewhere', () => {
+    storeStartedFlow({
+      start_url: 'https://example.com/unrelated-start-page',
+      current_task: makeTask({ url: CURRENT_URL })
+    });
+
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(true);
+  });
+
+  it('returns false when current_task.url points elsewhere even though start_url matches', () => {
+    // current_task takes precedence over a matching start_url: the flow has
+    // moved past its start page, so being back there is the wrong step.
+    storeStartedFlow({
+      start_url: CURRENT_URL,
+      current_task: makeTask({ url: 'https://example.com/some-other-step' })
+    });
+
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
+  });
+
+  it('returns false when only the pathname differs even though the origin matches', () => {
     storeStartedFlow({ start_url: new URL('/other-page', CURRENT_URL).toString() });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
   });
 
-  it('returns true when the stored origin differs from the current page', () => {
+  it('returns false when the stored origin differs from the current page', () => {
     storeStartedFlow({ start_url: 'https://malicious.example/' });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
   });
 
-  it('returns true when neither current_task.url nor start_url is set', () => {
+  it('returns false when neither current_task.url nor start_url is set', () => {
     storeStartedFlow({ start_url: '' });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
   });
 
-  it('returns true when redirected to an unrelated same-origin page while a task is active', () => {
+  it('returns false when redirected to an unrelated same-origin page while a task is active', () => {
     storeStartedFlow({
       start_url: new URL('/original-settings-page', CURRENT_URL).toString(),
       current_task: makeTask({ url: new URL('/task-step', CURRENT_URL).toString() })
     });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
   });
 
-  it('returns true when a redirect takes us to a different origin even with an active task', () => {
+  it('returns false when a redirect takes us to a different origin even with an active task', () => {
+    // Neither stored url matches the current page: start_url is also on a
+    // foreign origin, so the "either url matches" rule cannot rescue it.
     storeStartedFlow({
-      start_url: CURRENT_URL,
+      start_url: 'https://other-origin.example/original-start-page',
       current_task: makeTask({ url: 'https://malicious.example/task-step' })
     });
 
-    expect(isInitialExecution()).toBe(true);
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
+  });
+
+  it('returns false when no flow is stored', () => {
+    expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
   });
 });
