@@ -1,7 +1,7 @@
 // Copyright (c) 2026 The Brave Authors. All rights reserved.
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
-// You can obtain one at https://mozilla.org/MPL/2.0/
+// You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Development-only logger.
 //
@@ -19,11 +19,11 @@
 // runtime. The `if (__DEV__)` wrapper lets the minifier delete the whole
 // statement — arguments included — so nothing about logging ships to prod.
 
-type LogFn = (...args: unknown[]) => void;
+type LogFn = (...args: unknown[]) => void
 
-const noop: LogFn = () => {};
+const noop: LogFn = () => {}
 
-const LOG_PREFIX = '[PSST]';
+const LOG_PREFIX = '[PSST]'
 
 export const logger = __DEV__
   ? {
@@ -39,4 +39,4 @@ export const logger = __DEV__
       warn: noop,
       error: noop,
       debug: noop,
-    };
+    }
