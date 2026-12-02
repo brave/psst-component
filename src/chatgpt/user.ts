@@ -529,7 +529,7 @@ export class ChatgptUserScript extends UserScriptBase {
   }
 
   protected getSiteScriptData ():
-  Omit<UserScriptData, 'user_id' | 'initial_execution'> {
+  Omit<UserScriptData, 'user_id' | 'initial_execution' | 'unexpected_step'> {
     return {
       share_experience_link: '',
       site_name: 'chatgpt.com',

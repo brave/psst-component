@@ -47,6 +47,40 @@ export const PSST_STORAGE_KEY = 'psst';
  */
 const PSST_STALE_MS = 40_000;
 
+export const loadPsstDataFromStorage = ():
+    PsstData|undefined => {
+      try {
+        if (typeof sessionStorage === 'undefined') {
+          if (__DEV__)
+            logger.info('sessionStorage is not available.');
+          return undefined;
+        }
+
+        const stored = sessionStorage.getItem(PSST_STORAGE_KEY);
+        if (!stored) {
+          if (__DEV__)
+            logger.info('No existing PsstData found in sessionStorage.');
+          return undefined;
+        }
+
+        const parsed = JSON.parse(stored);
+
+        return {
+          applied_tasks: parsed.applied_tasks ?? [],
+          current_task: parsed.current_task ?? undefined,
+          progress: parsed.progress ?? 0,
+          start_url: parsed.start_url ?? '',
+          state: parsed.state ?? PsstState.STARTED,
+          tasks_list: parsed.tasks_list ?? [],
+          updated_at: parsed.updated_at
+        } as PsstData;
+      } catch (error) {
+        if (__DEV__)
+          logger.error('Failed to parse PsstData from sessionStorage:', error);
+        return undefined;
+      }
+    }
+
 /**
  * List of the allowed fallback pages
  */
@@ -65,70 +99,74 @@ export const isFallbackPage =
       return fallbackUrls.some(u => u.href === location.href);
     }
 
-const isOnExpectedLocation =
-    (psst: Pick<PsstData, 'current_task'|'start_url'>): boolean => {
-      const expected = psst.current_task?.url || psst.start_url || undefined;
-      if (!expected) {
+
+
+const isOnUrl =
+    (urlToCheck: string|undefined) => {
+      if (!urlToCheck) {
         return false;
       }
 
       try {
-        const target = new URL(expected);
-        return isFallbackPage() ||
-            (target.origin === location.origin &&
-             target.pathname === location.pathname);
+        const url = new URL(urlToCheck);
+        return (
+            url.origin === location.origin &&
+            url.pathname === location.pathname);
       } catch {
         return false;
       }
-    };
+    }
+
+const isPsstObjectExpired =
+    (psstObj: PsstData|undefined) => {
+      if (!psstObj) {
+        return true;
+      }
+      // Broken-flow detection: an active run must be recent AND on the step
+      // it was driven to. Otherwise it was interrupted, so restart from
+      // scratch.
+      const age = typeof psstObj.updated_at === 'number' ?
+          Date.now() - psstObj.updated_at :
+          NaN;
+      const isNotExpired = age >= 0 && age <= PSST_STALE_MS;
+
+      if (!isNotExpired) {
+        if (__DEV__)
+            logger.debug(`Detected the initial execution; expired:${
+                !isNotExpired}`);
+        return true;
+      }
+      return false;
+    }
+
+export const isOnExpectedLocation = (psstObj: PsstData|undefined): boolean => {
+  if (__DEV__)
+    logger.debug(`Expected step check isFallback:${
+        isFallbackPage()} is on current_url: ${
+        isOnUrl(psstObj?.current_task?.url)} is on start_url:${
+        isOnUrl(psstObj?.start_url)}`);
+
+  if (!isFallbackPage() && psstObj && (isOnUrl(psstObj.current_task?.url) ||
+      isOnUrl(psstObj.start_url))) {
+    return true;
+  }
+
+  return false;
+};
 
 export const isInitialExecution =
-    () => {
-      if (typeof sessionStorage === 'undefined') {
+    (psstObj: PsstData|undefined) => {
+      if (!psstObj || isPsstObjectExpired(psstObj)) {
         return true;
       }
 
-      const stored = sessionStorage.getItem(PSST_STORAGE_KEY);
-      if (stored === null) {
+      // Not an active run (completed, missing, or unknown state) → start
+      // fresh flow.
+      if (psstObj.state !== PsstState.STARTED) {
         return true;
       }
 
-      try {
-        const parsed =
-            JSON.parse(stored) as Partial<PsstData>| null | undefined;
-
-        // Not an active run (completed, missing, or unknown state) → start
-        // fresh flow.
-        if (parsed?.state !== PsstState.STARTED) {
-          return true;
-        }
-
-        // Broken-flow detection: an active run must be recent AND on the step
-        // it was driven to. Otherwise it was interrupted, so restart from
-        // scratch.
-        const age = typeof parsed.updated_at === 'number' ?
-            Date.now() - parsed.updated_at :
-            NaN;
-        const isNotExpired = age >= 0 && age <= PSST_STALE_MS;
-
-        const onExpectedLocation = isOnExpectedLocation({
-          current_task: parsed.current_task,
-          start_url: parsed.start_url ?? '',
-        });
-
-        if (!isNotExpired || !onExpectedLocation) {
-          if (__DEV__)
-            logger.debug(`Detected the initial execution; expired:${
-                !isNotExpired} wrong step: ${!onExpectedLocation}`);
-          return true;
-        }
-
-        return false;
-      } catch (error) {
-        if (__DEV__)
-          logger.error('Failed to parse PsstData from sessionStorage:', error);
-        return true;
-      }
+      return false;
     }
 
 /**

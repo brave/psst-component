@@ -29,10 +29,9 @@ export class LinkedInPolicyScript extends PolicyScriptBase {
               attemptCount++;
 
               if (isFallbackPage()) {
-                const message = 'Skipped fallback page';
-                if (__DEV__) logger.debug(message);
+                if (__DEV__) logger.debug(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT);
                 if (intervalId) clearInterval(intervalId);
-                reject(new Error(message));
+                reject(new Error(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT));
               } else if (
                   attemptCount >=
                   LinkedInPolicyScript.WAIT_FOR_PAGE_ATTEMPTS_COUNT) {

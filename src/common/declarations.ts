@@ -12,6 +12,7 @@ export interface UserScriptData {
   share_experience_link: string;
   site_name: string;
   initial_execution: boolean;
+  unexpected_step: boolean;
   tasks: Task[];
 }
 

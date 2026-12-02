@@ -5,7 +5,7 @@
 
 import type {PolicyScriptInputData} from './declarations';
 import {logger} from './logger';
-import {calculateProgress, type ModalSelectorData, moveCurrentTask, normalizeModalSelector, PSST_STORAGE_KEY, type PsstData, PsstState, type Task} from './psst_utils';
+import {calculateProgress, isFallbackPage, loadPsstDataFromStorage, type ModalSelectorData, moveCurrentTask, normalizeModalSelector, PSST_STORAGE_KEY, type PsstData, PsstState, type Task} from './psst_utils';
 
 
 export interface PolicyScriptResult {
@@ -16,6 +16,8 @@ export interface PolicyScriptResult {
 export abstract class PolicyScriptBase {
   static readonly WAIT_FOR_PAGE_TIMEOUT = 1000;
   static readonly WAIT_FOR_PAGE_ATTEMPTS_COUNT = 6;
+  static readonly FALLBACK_PAGE_DETECTED_TEXT = 'Skipped fallback page';
+  static readonly UNEXPECTED_REDIRECT_TEXT = 'Unexpected redirect';
 
   protected params: PolicyScriptInputData;
 
@@ -28,7 +30,7 @@ export abstract class PolicyScriptBase {
   async applyPolicies(): Promise<PolicyScriptResult> {
     if (__DEV__)
       logger.info('Starting applyPolicies with params:', JSON.stringify(this.params));
-    const psstObj = this.loadPsstDataFromStorage();
+    const psstObj = loadPsstDataFromStorage();
     if (!psstObj || this.getParams().initial_execution) {
       const firstTask = this.getParams().tasks[0];
       const initialPsstData: PsstData = {
@@ -49,6 +51,16 @@ export abstract class PolicyScriptBase {
     }
 
     try {
+      if (isFallbackPage()) {
+        if (__DEV__)
+          logger.debug('Handling fallback page redirect');
+        throw new Error(PolicyScriptBase.FALLBACK_PAGE_DETECTED_TEXT);
+      }
+      if (this.getParams().unexpected_step) {
+        if (__DEV__)
+          logger.debug('Handling unexpected step');
+        throw new Error(PolicyScriptBase.UNEXPECTED_REDIRECT_TEXT);
+      }
       const current_task = psstObj.current_task;
       const selector = normalizeModalSelector(
           current_task?.selector as ModalSelectorData | string | undefined);
@@ -91,30 +103,6 @@ export abstract class PolicyScriptBase {
     return this.params;
   }
 
-  protected loadPsstDataFromStorage(): PsstData|undefined {
-    try {
-      const stored = sessionStorage.getItem(PSST_STORAGE_KEY);
-      if (!stored) {
-        if (__DEV__) logger.info('No existing PsstData found in sessionStorage.');
-        return undefined;
-      }
-
-      const parsed = JSON.parse(stored);
-
-      return {
-        applied_tasks: parsed.applied_tasks ?? [],
-        current_task: parsed.current_task ?? undefined,
-        progress: parsed.progress ?? 0,
-        start_url: parsed.start_url ?? '',
-        state: parsed.state ?? PsstState.STARTED,
-        tasks_list: parsed.tasks_list ?? []
-      } as PsstData;
-    } catch (error) {
-      if (__DEV__) logger.error('Failed to parse PsstData from sessionStorage:', error);
-      return undefined;
-    }
-  }
-
   protected savePsstDataToStorage(psstData: PsstData): void {
     try {
       if (__DEV__) logger.info('Saving PsstData:', JSON.stringify(psstData));
@@ -149,6 +137,7 @@ export abstract class PolicyScriptBase {
 
     return {
       initial_execution: parsed.initial_execution ?? false,
+      unexpected_step: parsed.unexpected_step ?? false,
       site_name: parsed.site_name ?? '',
       tasks: parsed.tasks ?? [],
       user_id: parsed.user_id ?? ''

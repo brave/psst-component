@@ -45,7 +45,7 @@ export class TwitterUserScript extends UserScriptBase {
   }
 
   protected getSiteScriptData():
-      Omit<UserScriptData, 'user_id'|'initial_execution'> {
+      Omit<UserScriptData, 'user_id'|'initial_execution'|'unexpected_step'> {
     return {
       share_experience_link: 'https://x.com/intent/post?text=$1',
       site_name: 'x.com',

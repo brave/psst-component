@@ -5,7 +5,7 @@
 
 import type {UserScriptData, UserScriptInputData} from './declarations';
 import {logger} from './logger';
-import {isInitialExecution, isTaskAvailableForCountry} from './psst_utils';
+import {isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage} from './psst_utils';
 
 export abstract class UserScriptBase {
   abstract readonly version: number;
@@ -23,7 +23,7 @@ export abstract class UserScriptBase {
   abstract getUserId(): string|undefined;
 
   protected abstract getSiteScriptData():
-      Omit<UserScriptData, 'user_id'|'initial_execution'>;
+      Omit<UserScriptData, 'user_id'|'initial_execution'|'unexpected_step'>;
 
   getTasks(): UserScriptData|undefined {
     try {
@@ -35,9 +35,12 @@ export abstract class UserScriptBase {
         return undefined;
       }
 
+      const psstObj = loadPsstDataFromStorage();
+
       const userData: UserScriptData = {
         user_id: userId,
-        initial_execution: isInitialExecution(),
+        initial_execution: isInitialExecution(psstObj),
+        unexpected_step: !isOnExpectedLocation(psstObj),
         ...this.getSiteScriptData()
       };
 

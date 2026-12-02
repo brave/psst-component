@@ -91,7 +91,7 @@ export class LinkedinUserScript extends UserScriptBase {
   }
 
   protected getSiteScriptData():
-      Omit<UserScriptData, 'user_id'|'initial_execution'> {
+      Omit<UserScriptData, 'user_id'|'initial_execution'|'unexpected_step'> {
     return {
       share_experience_link: '',
       site_name: 'linkedin.com',
@@ -115,7 +115,7 @@ export class LinkedinUserScript extends UserScriptBase {
         {
           uid: '2',
           url:
-              'https://www.linkedin.com/mypreferences/d/settings/policy-and-academic-research',
+              'https://www.linkedin.com/mypreferences/d/settings/policy-and-academic-research1111',
           description:
               'Disable sharing your data for research with trusted third parties',
           selector: {
