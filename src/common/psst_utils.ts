@@ -51,13 +51,13 @@ export const loadPsstDataFromStorage = ():
     PsstData | undefined => {
   try {
     if (typeof sessionStorage === 'undefined') {
-      if (__DEV__) { logger.info('sessionStorage is not available.') }
+      logger.error('sessionStorage is not available.')
       return undefined
     }
 
     const stored = sessionStorage.getItem(PSST_STORAGE_KEY)
     if (!stored) {
-      if (__DEV__) { logger.info('No existing PsstData found in sessionStorage.') }
+      logger.info('No existing PsstData found in sessionStorage.')
       return undefined
     }
 
@@ -73,7 +73,7 @@ export const loadPsstDataFromStorage = ():
       updated_at: parsed.updated_at
     } as PsstData
   } catch (error) {
-    if (__DEV__) { logger.error('Failed to parse PsstData from sessionStorage:', error) }
+    logger.error('Failed to parse PsstData from sessionStorage:', error)
     return undefined
   }
 }
@@ -126,10 +126,8 @@ const isPsstObjectExpired =
       const isNotExpired = age >= 0 && age <= PSST_STALE_MS
 
       if (!isNotExpired) {
-        if (__DEV__) {
-          logger.debug(`Detected the initial execution; expired:${
+        logger.debug(`Detected the initial execution; expired:${
                 !isNotExpired}`)
-        }
         return true
       }
       return false
@@ -138,10 +136,8 @@ const isPsstObjectExpired =
 export const isOnExpectedLocation = (psstObj: PsstData | undefined): boolean => {
   const expected = psstObj?.current_task?.url || psstObj?.start_url || undefined
 
-  if (__DEV__) {
-    logger.debug(`Expected step check isFallback:${
+  logger.debug(`Expected step check isFallback:${
         isFallbackPage()} is on expected url: ${isOnUrl(expected)}`)
-  }
 
   if (!isFallbackPage() && psstObj) {
     return isOnUrl(expected)
@@ -217,10 +213,8 @@ export async function waitForElementWithRetry (
       await waitForElement(selector, timeout)
       opened = true
     } catch {
-      if (__DEV__) {
-        logger.debug(
+      logger.debug(
             `waitForElementWithRetry retry ${retry + 1}: element:${selector} not up yet, retrying`)
-      }
     }
   }
 }

@@ -1,6 +1,5 @@
 const path = require('path');
 const fs = require('fs');
-const webpack = require('webpack');
 const {
   WrapPsstResultInClosurePlugin,
 } = require('./scripts/webpack/wrap-psst-result-plugin');
@@ -41,17 +40,17 @@ function makeSharedConfig(mode) {
     },
     devtool: false,
     optimization: {
-      // Minify in production so the dead `__DEV__` branches are stripped out.
+      // Minify in production to shrink the injected script.
       minimize: isProduction,
       // Keep each module inside its own function wrapper. Production mode would
       // otherwise enable scope hoisting (ModuleConcatenationPlugin), which lifts
-      // every module's `const`/`class` (e.g. `noop`, `PolicyScriptBase`) into a
+      // every module's `const`/`class` (e.g. `logger`, `PolicyScriptBase`) into a
       // shared enclosing scope. This was added back when the bundle had no
       // outer wrapper (`iife: false`): those lifted declarations ended up
       // directly at the top level of the injected script, and since the target
       // pages are SPAs (x.com) where Brave re-injects the same script into the
       // *same* realm across in-app navigations, a second injection then threw
-      // `Identifier 'noop' has already been declared`.
+      // `Identifier 'logger' has already been declared`.
       //
       // Now that `iife: true` (see `output` below) wraps the whole bundle in a
       // closure, every injection gets a fresh function scope, so this may no
@@ -60,12 +59,6 @@ function makeSharedConfig(mode) {
       concatenateModules: false,
     },
     plugins: [
-      // Replace `__DEV__` with a literal `true`/`false` at build time. In
-      // production it becomes `false`, and the minifier removes every guarded
-      // logging branch — so no logging code ships.
-      new webpack.DefinePlugin({
-        __DEV__: JSON.stringify(!isProduction),
-      }),
       // Rewrites the bundle's trailing `window.psstResult = <expr>;` into a
       // `return`, so it keeps working as the script's completion value once
       // `output.iife: true` wraps the whole bundle in a closure. See
