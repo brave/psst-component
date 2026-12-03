@@ -9,7 +9,6 @@
     "bundle": "webpack --config webpack.config.js --mode development",
     "bundle:dev": "webpack --config webpack.config.js --mode development",
     "bundle:prod": "webpack --config webpack.config.js --mode production",
-    "postbundle:prod": "node scripts/check-prod-bundle.js",
     "test": "vitest run",
     "lint": "eslint 'src/**/*.ts' 'scripts/**/*.ts' --fix",
     "presubmit": "npm run lint"

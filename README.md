@@ -38,11 +38,11 @@ To generate bundled JavaScript files using Webpack:
 
 ```bash
 npm run bundle        # development build (alias for bundle:dev)
-npm run bundle:dev    # development build — logging enabled
-npm run bundle:prod   # production build — minified, logging stripped
+npm run bundle:dev    # development build — unminified
+npm run bundle:prod   # production build — minified
 ```
 
-The mode is passed to Webpack via `--mode` and controls both minification and the `__DEV__` flag used for logging (see [Logging](#logging)).
+The mode is passed to Webpack via `--mode` and controls minification (see [Logging](#logging)).
 
 Bundling is driven by `webpack.config.js`, which **auto-discovers every website** under `src/` and emits one bundle per script:
 
@@ -118,27 +118,22 @@ Two recovery paths exist for pages the flow cannot complete:
 
 ## Logging
 
-The project ships a small development-only logger at `src/common/logger.ts`. Logging is **active in development builds and completely removed from production builds** — neither the `console` calls nor the messages passed to them end up in the production bundle.
-
-This is driven by `__DEV__`, a compile-time constant injected by Webpack's `DefinePlugin`:
-
-- `npm run bundle:dev` → `__DEV__` is `true`, logging runs.
-- `npm run bundle:prod` → `__DEV__` is `false`; the minifier eliminates the dead branches, so nothing about logging ships.
+The project ships a small logger at `src/common/logger.ts`. Logging is **active in both development and production builds** — the `console` calls and their messages ship in the production bundle and run there.
 
 ### Usage
 
-Import the logger and **always guard the call site with `if (__DEV__)`**:
+Import the logger and call it directly — no guards, no build flags:
 
 ```ts
 import { logger } from "../common/logger";
 
-if (__DEV__) logger.debug('applying task', task);
-if (__DEV__) logger.error('Failed to save PsstData to sessionStorage:', error);
+logger.debug('applying task', task);
+logger.error('Failed to save PsstData to sessionStorage:', error);
 ```
 
-Available methods: `logger.log`, `logger.info`, `logger.warn`, `logger.error`, `logger.debug`. Messages are automatically prefixed with `[psst]`.
+Available methods: `logger.log`, `logger.info`, `logger.warn`, `logger.error`, `logger.debug`. Messages are automatically prefixed with `[PSST]`.
 
-The `if (__DEV__)` guard acts as a conditional switch that enables detailed logging and debugging logic only during development and testing, while ensuring those statements are completely stripped out of the production build. This optimization prevents the runtime evaluation of expensive argument computations and reduces the final bundle size, as minifiers can safely delete the entire logging block when `__DEV__` is false.
+Because logging runs in production too, call sites are fully paid for there: argument expressions (e.g. `JSON.stringify(bigObject)`) are evaluated on every call. Prefer passing values and let the browser console render them lazily.
 
 ## Running Tests
 
@@ -156,8 +151,8 @@ Per-website tests live under `tests/<website>/` (one `user.test.ts` and one `pol
 
 - `npm run build` — Type-check and compile TypeScript (`src/` only) to `out/`
 - `npm run bundle` — Bundle each website's scripts with Webpack to `out/scripts/<website>/` (development)
-- `npm run bundle:dev` — Development bundle (logging enabled); also regenerates `out/psst.json`
-- `npm run bundle:prod` — Production bundle (minified, logging stripped); also regenerates `out/psst.json`
+- `npm run bundle:dev` — Development bundle (unminified); also regenerates `out/psst.json`
+- `npm run bundle:prod` — Production bundle (minified); also regenerates `out/psst.json`
 - `npm test` — Run the Vitest test suite
 
 ## Project Structure
@@ -166,8 +161,8 @@ Per-website tests live under `tests/<website>/` (one `user.test.ts` and one `pol
 psst-component-test-typescript/
 ├── src/
 │   ├── common/              # Shared base definitions/interfaces (not a website)
-│   │   ├── declarations.ts  # Shared types + ambient globals (__DEV__, params, ...)
-│   │   ├── logger.ts        # Dev-only logger, stripped from production builds
+│   │   ├── declarations.ts  # Shared types + ambient globals (params, ...)
+│   │   ├── logger.ts        # Logger, active in development and production builds
 │   │   ├── psst_utils.ts    # PsstData/Task types + shared helpers (sessionStorage, country filtering, flow-state / step detection, ...)
 │   │   ├── user_base.ts     # UserScriptBase — parses `params`, builds UserScriptData
 │   │   └── policy_base.ts   # PolicyScriptBase — parses `params`, applies tasks one at a time

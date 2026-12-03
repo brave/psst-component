@@ -25,10 +25,6 @@ export interface PolicyScriptInputData extends UserScriptData {
 }
 
 declare global {
-  // Compile-time build flag injected by webpack's DefinePlugin.
-  // `true` in development builds, `false` (and dead-code-eliminated) in production.
-  const __DEV__: boolean
-
   // Older hosts prepend `const params = {...}` to the top of the bundle,
   // making it a lexical global reachable by every module via the scope
   // chain, instead of assigning `window.__bravePsstParams`. Kept for backward
