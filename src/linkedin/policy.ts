@@ -1,81 +1,79 @@
-
 // Copyright (c) 2026 The Brave Authors. All rights reserved.
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
-// You can obtain one at https://mozilla.org/MPL/2.0/
+// You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import { PolicyScriptBase } from "../common/policy_base";
-import {logger} from '../common/logger';
-import { isFallbackPage, waitForElementWithRetry, type ModalSelectorData } from "../common/psst_utils";
+import { PolicyScriptBase } from '../common/policy_base'
+import { logger } from '../common/logger'
+import { isFallbackPage, waitForElementWithRetry, type ModalSelectorData } from '../common/psst_utils'
 
 export class LinkedInPolicyScript extends PolicyScriptBase {
-    async waitForSettingAppliedWithTimeout(selectorData: ModalSelectorData | undefined, turnOff: boolean, modalSelectors: ModalSelectorData[] | undefined): Promise<void> {
-        const targetSelector = selectorData?.selector;
-        if (!isFallbackPage() && targetSelector) {
-            if (__DEV__) logger.debug(`Starts to wait for element:${targetSelector} on the page: ${location.href}`);
-            await waitForElementWithRetry(targetSelector);
-        }
-        
-        return new Promise((resolve, reject) => {
-            let intervalId: number | null = null;
-            let attemptCount = 0;
+  async waitForSettingAppliedWithTimeout (selectorData: ModalSelectorData | undefined, turnOff: boolean, modalSelectors: ModalSelectorData[] | undefined): Promise<void> {
+    const targetSelector = selectorData?.selector
+    if (!isFallbackPage() && targetSelector) {
+      if (__DEV__) logger.debug(`Starts to wait for element:${targetSelector} on the page: ${location.href}`)
+      await waitForElementWithRetry(targetSelector)
+    }
 
-            const wrappedResolve = () => {
-            if (intervalId) clearInterval(intervalId);
-            resolve();
-            };
+    return new Promise((resolve, reject) => {
+      let intervalId: number | null = null
+      let attemptCount = 0
 
-            const wrappedReject = (errorDescription: string|null = null) => {
-              attemptCount++;
+      const wrappedResolve = () => {
+        if (intervalId) clearInterval(intervalId)
+        resolve()
+      }
 
-              if (isFallbackPage()) {
-                const message = 'Skipped fallback page';
-                if (__DEV__) logger.debug(message);
-                if (intervalId) clearInterval(intervalId);
-                reject(new Error(message));
-              } else if (
-                  attemptCount >=
+      const wrappedReject = (errorDescription: string | null = null) => {
+        attemptCount++
+
+        if (isFallbackPage()) {
+          if (__DEV__) logger.debug(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT)
+          if (intervalId) clearInterval(intervalId)
+          reject(new Error(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT))
+        } else if (
+          attemptCount >=
                   LinkedInPolicyScript.WAIT_FOR_PAGE_ATTEMPTS_COUNT) {
-                if (intervalId) clearInterval(intervalId);
-                reject(new Error(`Checkbox not found after ${
+          if (intervalId) clearInterval(intervalId)
+          reject(new Error(`Checkbox not found after ${
                     LinkedInPolicyScript
                         .WAIT_FOR_PAGE_ATTEMPTS_COUNT} attempts. Error: ${
-                    errorDescription}`));
-              }
-            };
+                    errorDescription}`))
+        }
+      }
 
-            intervalId = setInterval(() => {
-            this.checkCheckboxes(wrappedResolve, wrappedReject, selectorData, turnOff);
-            }, LinkedInPolicyScript.WAIT_FOR_PAGE_TIMEOUT);
-        });
+      intervalId = setInterval(() => {
+        this.checkCheckboxes(wrappedResolve, wrappedReject, selectorData, turnOff)
+      }, LinkedInPolicyScript.WAIT_FOR_PAGE_TIMEOUT)
+    })
+  }
+
+  private checkCheckboxes (resolve: () => void, reject: (errorDescription: string | null) => void, selectorData: ModalSelectorData | undefined, turnOff: boolean) {
+    if (!selectorData) {
+      reject('No selector provided')
+      return
+    }
+    const checkbox = document.querySelector(selectorData.selector) as HTMLInputElement | null
+    if (!checkbox || checkbox.type !== 'checkbox') {
+      reject('No checkbox found')
+      return
     }
 
-    private checkCheckboxes(resolve: () => void, reject: (errorDescription: string | null) => void, selectorData: ModalSelectorData | undefined, turnOff: boolean) {
-        if (!selectorData) {
-            reject('No selector provided');
-            return;
-        }
-        const checkbox = document.querySelector(selectorData.selector) as HTMLInputElement | null;
-        if (!checkbox || checkbox.type !== 'checkbox') {
-            reject('No checkbox found');
-            return;
-        }
-
-        if (turnOff) {
-            if (checkbox.checked) {
-                checkbox.click();
-            }
-        } else {
-            if (!checkbox.checked) {
-                checkbox.click();
-            }
-        }
-        resolve();
+    if (turnOff) {
+      if (checkbox.checked) {
+        checkbox.click()
+      }
+    } else {
+      if (!checkbox.checked) {
+        checkbox.click()
+      }
     }
+    resolve()
+  }
 }
 
-window.PolicyScriptInstance = new LinkedInPolicyScript();
+window.PolicyScriptInstance = new LinkedInPolicyScript()
 
 // See user.ts / webpack.config.js: the bundle's value is exposed through a
 // default export, not a trailing IIFE (webpack's wrappers swallow `return`).
-export default window.PolicyScriptInstance.applyPolicies();
+export default window.PolicyScriptInstance.applyPolicies()

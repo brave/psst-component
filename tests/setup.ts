@@ -3,6 +3,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/
 
+import { JSDOM } from 'jsdom';
+
 // jsdom does not implement the CSS global the way real browsers do, so
 // polyfill CSS.escape. Reference implementation adapted from
 // https://github.com/mathiasbynens/CSS.escape (per the CSSOM spec).
@@ -10,6 +12,17 @@ if (typeof globalThis.CSS === 'undefined') {
   // @ts-expect-error jsdom has no CSS global to extend.
   globalThis.CSS = {};
 }
+
+if (typeof globalThis.localStorage === 'undefined') {
+  const storage =
+      new JSDOM('', { url: window.location.href }).window.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    writable: true,
+    configurable: true,
+  });
+}
+
 if (typeof globalThis.CSS.escape !== 'function') {
   globalThis.CSS.escape = (value: string): string => {
     const string = String(value);

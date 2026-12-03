@@ -461,7 +461,7 @@ const getChatGptUserId = (): SessionInfo | undefined => {
 }
 
 export class ChatgptUserScript extends UserScriptBase {
-  readonly version = 7
+  readonly version = 8
   readonly includeUrlPatterns: string[] = ['https://chatgpt.com/*']
   readonly excludeUrlPatterns: string[] = []
   readonly userScript: string = 'user.js'
@@ -529,7 +529,7 @@ export class ChatgptUserScript extends UserScriptBase {
   }
 
   protected getSiteScriptData ():
-  Omit<UserScriptData, 'user_id' | 'initial_execution'> {
+  Omit<UserScriptData, 'user_id' | 'initial_execution' | 'unexpected_step'> {
     return {
       share_experience_link: '',
       site_name: 'chatgpt.com',
