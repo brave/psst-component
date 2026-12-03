@@ -3,21 +3,28 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Development-only logger.
+// Two-tier logger.
 //
-// `__DEV__` is a compile-time constant injected by webpack's DefinePlugin
-// (see webpack.config.js): `true` in development builds, `false` in
-// production. In production it resolves to a literal `false`, so the minifier
-// drops the dead branch below and the `console` calls never ship.
+// Ops levels — `info`, `warn`, `error` — are REAL in every build: they ship
+// in production bundles and run there. Write them bare:
 //
-// IMPORTANT — guard every call site with `if (__DEV__)`:
+//   logger.error('Failed to parse PsstData:', error);
 //
-//   if (__DEV__) logger.debug('state', snapshot);
+// Dev-only levels — `debug`, `log` — print only in development builds. Write
+// them bare too:
 //
-// Without the guard, the call survives as a no-op but its *arguments* (the
-// message strings, any snapshot()) still get compiled in and evaluated at
-// runtime. The `if (__DEV__)` wrapper lets the minifier delete the whole
-// statement — arguments included — so nothing about logging ships to prod.
+//   logger.debug('Extracted user name:', userNameFromSession);
+//
+// In production, the ts-loader transformer (scripts/webpack/strip-dev-logging.js,
+// wired via getCustomTransformers in webpack.config.js) deletes dev-only calls
+// from the emitted JavaScript entirely — the call, its message strings and any
+// argument expressions (`JSON.stringify(...)` etc.) never reach the bundle.
+// The `__DEV__` ternary below is only a belt-and-braces fallback for paths that
+// bypass that transformer; `__DEV__` is injected by webpack's DefinePlugin as a
+// compile-time literal so the noop branch is what survives in prod.
+//
+// Prod shipping is asserted in CI by scripts/check-prod-bundle.js: ops markers
+// present, dev-only message strings absent.
 
 type LogFn = (...args: unknown[]) => void
 
@@ -25,18 +32,14 @@ const noop: LogFn = () => {}
 
 const LOG_PREFIX = '[PSST]'
 
-export const logger = __DEV__
-  ? {
-      log: (...args: unknown[]) => console.log(LOG_PREFIX, ...args),
-      info: (...args: unknown[]) => console.info(LOG_PREFIX, ...args),
-      warn: (...args: unknown[]) => console.warn(LOG_PREFIX, ...args),
-      error: (...args: unknown[]) => console.error(LOG_PREFIX, ...args),
-      debug: (...args: unknown[]) => console.debug(LOG_PREFIX, ...args),
-    }
-  : {
-      log: noop,
-      info: noop,
-      warn: noop,
-      error: noop,
-      debug: noop,
-    }
+// Ops levels: unconditional — these run in production too. Prefer passing
+// values over pre-stringified blobs; the message strings themselves ship.
+export const logger = {
+  info: (...args: unknown[]) => console.info(LOG_PREFIX, ...args),
+  warn: (...args: unknown[]) => console.warn(LOG_PREFIX, ...args),
+  error: (...args: unknown[]) => console.error(LOG_PREFIX, ...args),
+  // Dev-only levels: stripped at compile time in prod builds (see above);
+  // the noop fallback covers any path that skips the webpack transformer.
+  log: __DEV__ ? (...args: unknown[]) => console.log(LOG_PREFIX, ...args) : noop,
+  debug: __DEV__ ? (...args: unknown[]) => console.debug(LOG_PREFIX, ...args) : noop,
+}

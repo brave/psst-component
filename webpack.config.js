@@ -4,6 +4,9 @@ const webpack = require('webpack');
 const {
   WrapPsstResultInClosurePlugin,
 } = require('./scripts/webpack/wrap-psst-result-plugin');
+const {
+  createStripDevLogging,
+} = require('./scripts/webpack/strip-dev-logging');
 
 const SRC_DIR = path.resolve(__dirname, 'src');
 
@@ -31,6 +34,13 @@ function makeSharedConfig(mode) {
                 declaration: false,
                 declarationMap: false,
               },
+              // Production builds physically remove dev-only logger calls
+              // (`logger.debug`/`logger.log`) — call site AND arguments —
+              // before the bundle is emitted. Ops levels (info/warn/error)
+              // ship and run in prod. See scripts/webpack/strip-dev-logging.js.
+              getCustomTransformers: () => ({
+                before: isProduction ? [createStripDevLogging()] : [],
+              }),
             },
           },
         },

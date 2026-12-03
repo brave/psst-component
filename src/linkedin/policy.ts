@@ -11,7 +11,7 @@ export class LinkedInPolicyScript extends PolicyScriptBase {
   async waitForSettingAppliedWithTimeout (selectorData: ModalSelectorData | undefined, turnOff: boolean, modalSelectors: ModalSelectorData[] | undefined): Promise<void> {
     const targetSelector = selectorData?.selector
     if (!isFallbackPage() && targetSelector) {
-      if (__DEV__) logger.debug(`Starts to wait for element:${targetSelector} on the page: ${location.href}`)
+      logger.debug(`Starts to wait for element:${targetSelector} on the page: ${location.href}`)
       await waitForElementWithRetry(targetSelector)
     }
 
@@ -28,7 +28,7 @@ export class LinkedInPolicyScript extends PolicyScriptBase {
         attemptCount++
 
         if (isFallbackPage()) {
-          if (__DEV__) logger.debug(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT)
+          logger.debug(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT)
           if (intervalId) clearInterval(intervalId)
           reject(new Error(LinkedInPolicyScript.UNEXPECTED_REDIRECT_TEXT))
         } else if (

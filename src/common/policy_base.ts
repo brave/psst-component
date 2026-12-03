@@ -27,7 +27,7 @@ export abstract class PolicyScriptBase {
   abstract waitForSettingAppliedWithTimeout (selector: ModalSelectorData | undefined, turn_off: boolean, modal_selectors: ModalSelectorData[] | undefined): Promise<void>
 
   async applyPolicies (): Promise<PolicyScriptResult> {
-    if (__DEV__) { logger.info('Starting applyPolicies with params:', JSON.stringify(this.params)) }
+    logger.info('Start apply policies with params:', JSON.stringify(this.params))
     const psstObj = loadPsstDataFromStorage()
     if (!psstObj || this.getParams().initial_execution) {
       const firstTask = this.getParams().tasks[0]
@@ -50,11 +50,11 @@ export abstract class PolicyScriptBase {
 
     try {
       if (isFallbackPage()) {
-        if (__DEV__) { logger.debug('Handling fallback page redirect') }
+        logger.warn('Handling fallback page redirect')
         throw new Error(PolicyScriptBase.FALLBACK_PAGE_DETECTED_TEXT)
       }
       if (this.getParams().unexpected_step) {
-        if (__DEV__) { logger.debug('Handling unexpected step') }
+        logger.warn('Handling unexpected step')
         throw new Error(PolicyScriptBase.UNEXPECTED_REDIRECT_TEXT)
       }
       const current_task = psstObj.current_task
@@ -100,22 +100,22 @@ export abstract class PolicyScriptBase {
 
   protected savePsstDataToStorage (psstData: PsstData): void {
     try {
-      if (__DEV__) logger.info('Saving PsstData:', JSON.stringify(psstData))
+      logger.info('Saving psst data:', JSON.stringify(psstData))
       sessionStorage.setItem(PSST_STORAGE_KEY, JSON.stringify({
         ...psstData,
         updated_at: Date.now(),
       }))
     } catch (error) {
-      if (__DEV__) logger.error('Failed to save PsstData to sessionStorage:', error)
+      logger.error('Failed to save PsstData to sessionStorage:', error)
     }
   }
 
   protected cleanPsstDataStorage (): void {
     try {
-      if (__DEV__) logger.info('Clean PsstData to sessionStorage')
+      logger.info('Clean session storage')
       sessionStorage.removeItem(PSST_STORAGE_KEY)
     } catch (error) {
-      if (__DEV__) logger.error('Failed to clean PsstData in the sessionStorage:', error)
+      logger.error('Failed to clean PsstData in the sessionStorage:', error)
     }
   }
 
@@ -125,7 +125,7 @@ export abstract class PolicyScriptBase {
     const hostParams = typeof window !== 'undefined' ? window.__bravePsstParams : undefined
     const legacyParams = typeof params !== 'undefined' ? params : undefined
     const rawParams = hostParams ?? legacyParams ?? '{}'
-    if (__DEV__) { logger.debug('Parsing PolicyScriptInputData from params:', JSON.stringify(rawParams)) }
+    logger.debug('Parsing policy params:', JSON.stringify(rawParams))
     const parsed =
         typeof rawParams === 'string' ? JSON.parse(rawParams) : rawParams
 
