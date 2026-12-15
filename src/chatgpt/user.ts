@@ -461,7 +461,7 @@ const getChatGptUserId = (): SessionInfo | undefined => {
 }
 
 export class ChatgptUserScript extends UserScriptBase {
-  readonly version = 8
+  readonly version = 9
   readonly includeUrlPatterns: string[] = ['https://chatgpt.com/*']
   readonly excludeUrlPatterns: string[] = []
   readonly userScript: string = 'user.js'

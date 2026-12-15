@@ -28,17 +28,18 @@ export abstract class UserScriptBase {
   getTasks (): UserScriptData | undefined {
     try {
       const userId = this.getUserId()
-      logger.info('Getting tasks for user ID:', userId)
 
       if (!userId) {
         logger.debug('Do not continue with tasks as no signed in user')
         return undefined
       }
+      const hashedUserId = getSHA(userId);
+      logger.info('Getting tasks for user ID:', hashedUserId)
 
       const psstObj = loadPsstDataFromStorage()
 
       const userData: UserScriptData = {
-        user_id: getSHA(userId),
+        user_id: hashedUserId,
         initial_execution: isInitialExecution(psstObj),
         unexpected_step: !isOnExpectedLocation(psstObj),
         ...this.getSiteScriptData()
