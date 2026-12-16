@@ -4,8 +4,15 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage, PSST_STORAGE_KEY, PsstState } from '../../src/common/psst_utils';
+import { getSHA, isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage, PSST_STORAGE_KEY, PsstState } from '../../src/common/psst_utils';
 import type { Task } from '../../src/common/psst_utils';
+
+const webCryptoSHA256 = async (input: string): Promise<string> => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, '0'))
+    .join('');
+};
 
 const makeTask = (overrides: Partial<Task> = {}): Task => ({
   uid: '1',
@@ -244,5 +251,31 @@ describe('isOnExpectedLocation', () => {
 
   it('returns false when no flow is stored', () => {
     expect(isOnExpectedLocation(loadPsstDataFromStorage())).toBe(false);
+  });
+});
+
+describe('getSHA', () => {
+  it.each([
+    '',
+    'a',
+    'abc',
+    'user-123',
+    'The quick brown fox jumps over the lazy dog',
+    '🙂 emoji and ünïcödé',
+    'x'.repeat(1000),
+  ])('matches Web Crypto SHA-256 for %j', async (input) => {
+    expect(getSHA(input)).toBe(await webCryptoSHA256(input));
+  });
+
+  it('produces a 64-character lowercase hex digest', () => {
+    expect(getSHA('user-123')).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('is deterministic for the same input', () => {
+    expect(getSHA('user-123')).toBe(getSHA('user-123'));
+  });
+
+  it('produces different digests for different inputs', () => {
+    expect(getSHA('user-123')).not.toBe(getSHA('user-124'));
   });
 });
