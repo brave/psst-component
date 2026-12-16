@@ -5,7 +5,7 @@
 
 import type { UserScriptData, UserScriptInputData } from './declarations'
 import { logger } from './logger'
-import { isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage } from './psst_utils'
+import { getSHA, isInitialExecution, isOnExpectedLocation, isTaskAvailableForCountry, loadPsstDataFromStorage } from './psst_utils'
 
 export abstract class UserScriptBase {
   abstract readonly version: number
@@ -28,17 +28,18 @@ export abstract class UserScriptBase {
   getTasks (): UserScriptData | undefined {
     try {
       const userId = this.getUserId()
-      logger.info('Getting tasks for user ID:', userId)
 
       if (!userId) {
         logger.debug('Do not continue with tasks as no signed in user')
         return undefined
       }
+      const hashedUserId = getSHA(userId);
+      logger.info('Getting tasks for user ID:', hashedUserId)
 
       const psstObj = loadPsstDataFromStorage()
 
       const userData: UserScriptData = {
-        user_id: userId,
+        user_id: hashedUserId,
         initial_execution: isInitialExecution(psstObj),
         unexpected_step: !isOnExpectedLocation(psstObj),
         ...this.getSiteScriptData()
